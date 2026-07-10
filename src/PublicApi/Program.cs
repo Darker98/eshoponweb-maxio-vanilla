@@ -12,6 +12,7 @@ using Microsoft.eShopWeb.ApplicationCore.Services;
 using Microsoft.eShopWeb.Infrastructure.Data;
 using Microsoft.eShopWeb.Infrastructure.Identity;
 using Microsoft.eShopWeb.Infrastructure.Logging;
+using Microsoft.eShopWeb.Infrastructure.Services;
 using Microsoft.eShopWeb.PublicApi;
 using Microsoft.eShopWeb.PublicApi.Middleware;
 using Microsoft.Extensions.Configuration;
@@ -42,8 +43,22 @@ builder.Services.AddScoped(typeof(IReadRepository<>), typeof(EfRepository<>));
 builder.Services.Configure<CatalogSettings>(builder.Configuration);
 var catalogSettings = builder.Configuration.Get<CatalogSettings>() ?? new CatalogSettings();
 builder.Services.AddSingleton<IUriComposer>(new UriComposer(catalogSettings));
-builder.Services.AddScoped(typeof(IAppLogger<>), typeof(LoggerAdapter<>));
+// Singleton: LoggerAdapter<> only depends on the framework's (singleton) ILoggerFactory, and
+// the subscription module's IMeteredComponentValidator (also singleton) needs to consume it -
+// a singleton cannot depend on a scoped service.
+builder.Services.AddSingleton(typeof(IAppLogger<>), typeof(LoggerAdapter<>));
 builder.Services.AddScoped<ITokenClaimsService, IdentityTokenClaimService>();
+
+// Subscription module (§4.1): PublicApi is the admin/programmatic host for UC1-UC4, sharing
+// the exact same ISubscriptionService/IBillingClient wiring Web uses (§2.1). The subscription
+// endpoints' request bodies carry enums (PlanChangeTiming, CancelTiming, LifecycleAction) as
+// strings, so minimal APIs' JSON body binding needs a string enum converter registered.
+builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(SubscriptionService).Assembly));
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+});
+builder.Services.AddMaxioSubscriptionServices(builder.Configuration);
 
 var configSection = builder.Configuration.GetRequiredSection(BaseUrlConfiguration.CONFIG_NAME);
 builder.Services.Configure<BaseUrlConfiguration>(configSection);

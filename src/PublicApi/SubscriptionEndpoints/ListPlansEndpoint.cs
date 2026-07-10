@@ -1,0 +1,37 @@
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.eShopWeb.ApplicationCore.Interfaces;
+using MinimalApi.Endpoint;
+
+namespace Microsoft.eShopWeb.PublicApi.SubscriptionEndpoints;
+
+/// <summary>
+/// UC1, step 1: lists the plans available in the billing provider's configured product family.
+/// Anonymous - a shopper browses plans before signing in (mirrors CatalogItemListPagedEndpoint).
+/// </summary>
+public class ListPlansEndpoint : IEndpoint<IResult, EmptyRequest, ISubscriptionService>
+{
+    public void AddRoute(IEndpointRouteBuilder app)
+    {
+        app.MapGet("api/subscription-plans",
+            async (ISubscriptionService subscriptionService) =>
+            {
+                return await HandleAsync(new EmptyRequest(), subscriptionService);
+            })
+            .Produces<ListPlansResponse>()
+            .WithTags("SubscriptionEndpoints");
+    }
+
+    public async Task<IResult> HandleAsync(EmptyRequest request, ISubscriptionService subscriptionService)
+    {
+        var response = new ListPlansResponse(request.CorrelationId());
+
+        var plans = await subscriptionService.ListPlansAsync();
+        response.Plans.AddRange(plans.Select(BillingPlanDto.FromDomain));
+
+        return Results.Ok(response);
+    }
+}

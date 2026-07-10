@@ -1,0 +1,115 @@
+@page
+@model MineModel
+@{
+    ViewData["Title"] = "My Subscription";
+}
+
+<div class="container">
+    <h1>@ViewData["Title"]</h1>
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="text-danger">@Model.ErrorMessage</div>
+    }
+    @if (!string.IsNullOrEmpty(Model.StatusMessage))
+    {
+        <div class="text-success">@Model.StatusMessage</div>
+    }
+
+    @if (Model.Subscription is not null)
+    {
+        var sub = Model.Subscription;
+        <section>
+            <h3>@sub.ProductName - $ @sub.Price.ToString("N2")</h3>
+            <p>State: <strong>@sub.State</strong></p>
+            @if (sub.CurrentPeriodEndsAt.HasValue)
+            {
+                <p>Next billing date: @sub.CurrentPeriodEndsAt.Value.ToString("d")</p>
+            }
+            @if (sub.ScheduledCancellationAt.HasValue)
+            {
+                <p>Scheduled to cancel on: @sub.ScheduledCancellationAt.Value.ToString("d")</p>
+            }
+            @if (!string.IsNullOrEmpty(sub.NextProductHandle))
+            {
+                <p>Plan change scheduled: moves to <strong>@sub.NextProductHandle</strong> at next renewal.</p>
+            }
+        </section>
+
+        <section>
+            <h4>Usage (pay-as-you-go)</h4>
+            @if (Model.UsageSummary is not null)
+            {
+                <p>Period-to-date usage: <strong>@Model.UsageSummary.UnitBalance</strong> unit(s)</p>
+            }
+            <form method="post" asp-page-handler="RecordUsage" class="form-inline">
+                <input type="number" name="quantity" min="1" value="1" class="form-control" style="width:6em" />
+                <input type="text" name="memo" placeholder="memo (optional)" class="form-control" />
+                <button type="submit" class="btn esh-basket-checkout">Record usage</button>
+            </form>
+        </section>
+
+        <section>
+            <h4>Lifecycle</h4>
+            <form method="post" asp-page-handler="Pause" style="display:inline">
+                <button type="submit" class="btn esh-basket-checkout">Pause</button>
+            </form>
+            <form method="post" asp-page-handler="Resume" style="display:inline">
+                <button type="submit" class="btn esh-basket-checkout">Resume</button>
+            </form>
+            <form method="post" asp-page-handler="Cancel" style="display:inline">
+                <select name="timing">
+                    <option value="Immediate">Immediately</option>
+                    <option value="EndOfPeriod">At end of period</option>
+                </select>
+                <input type="text" name="reason" placeholder="reason (optional)" />
+                <button type="submit" class="btn esh-basket-checkout">Cancel</button>
+            </form>
+            <form method="post" asp-page-handler="Reactivate" style="display:inline">
+                <button type="submit" class="btn esh-basket-checkout">Reactivate</button>
+            </form>
+        </section>
+
+        @if (Model.AlternatePlans.Any())
+        {
+            <section>
+                <h4>Change plan</h4>
+                @if (Model.Preview is not null)
+                {
+                    <div>
+                        <p>
+                            Move to <strong>@Model.Preview.TargetProductHandle</strong> (@Model.Preview.Timing):
+                            prorated adjustment $ @Model.Preview.ProratedAdjustment.ToString("N2"),
+                            charge $ @Model.Preview.Charge.ToString("N2"),
+                            payment due $ @Model.Preview.PaymentDue.ToString("N2"),
+                            credit applied $ @Model.Preview.CreditApplied.ToString("N2").
+                        </p>
+                        <form method="post" asp-page-handler="CommitPlanChange">
+                            <input type="hidden" name="targetProductHandle" value="@Model.Preview.TargetProductHandle" />
+                            <input type="hidden" name="timing" value="@Model.Preview.Timing" />
+                            <input type="hidden" name="previewToken" value="@Model.Preview.PreviewToken" />
+                            <button type="submit" class="btn esh-basket-checkout">Confirm plan change</button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var plan in Model.AlternatePlans)
+                    {
+                        <div>
+                            <span>@plan.Name - $ @plan.Price.ToString("N2") / @plan.IntervalUnit</span>
+                            <form method="post" asp-page-handler="PreviewPlanChange" style="display:inline">
+                                <input type="hidden" name="targetProductHandle" value="@plan.Handle" />
+                                <select name="timing">
+                                    <option value="ApplyNowWithProration">Apply now (prorated)</option>
+                                    <option value="AtNextRenewalWithoutProration">At next renewal</option>
+                                </select>
+                                <button type="submit" class="btn esh-basket-checkout">Preview</button>
+                            </form>
+                        </div>
+                    }
+                }
+            </section>
+        }
+    }
+</div>

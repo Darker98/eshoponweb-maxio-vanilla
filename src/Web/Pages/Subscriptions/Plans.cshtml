@@ -1,0 +1,41 @@
+@page
+@model PlansModel
+@{
+    ViewData["Title"] = "Subscription Plans";
+}
+
+<div class="container">
+    <h1>@ViewData["Title"]</h1>
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="text-danger">@Model.ErrorMessage</div>
+    }
+
+    @if (Model.CurrentSubscription is not null && Model.CurrentSubscription.IsEnrolled)
+    {
+        <p>
+            You are currently subscribed to <strong>@Model.CurrentSubscription.ProductName</strong>
+            (@Model.CurrentSubscription.State).
+            <a asp-page="./Mine">Manage your subscription</a>
+        </p>
+    }
+    else if (Model.Plans.Any())
+    {
+        <div class="row">
+            @foreach (var plan in Model.Plans)
+            {
+                <div class="col-md-4">
+                    <div class="esh-catalog-items">
+                        <h3>@plan.Name</h3>
+                        <p>$ @plan.Price.ToString("N2") / @plan.IntervalUnit</p>
+                        <form method="post" asp-page-handler="Subscribe">
+                            <input type="hidden" name="productHandle" value="@plan.Handle" />
+                            <button type="submit" class="btn esh-basket-checkout">Subscribe</button>
+                        </form>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>

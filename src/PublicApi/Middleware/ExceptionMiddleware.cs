@@ -41,6 +41,29 @@ public class ExceptionMiddleware
                 Message = duplicationException.Message
             }.ToString());
         }
+        else if (exception is InvalidSubscriptionTransitionException or StalePlanChangePreviewException)
+        {
+            // Illegal lifecycle transition or a stale plan-change preview: the caller's request
+            // conflicts with the subscription's current state (§UC3/UC4 failure scenarios).
+            context.Response.StatusCode = (int)HttpStatusCode.Conflict;
+            await context.Response.WriteAsync(new ErrorDetails()
+            {
+                StatusCode = context.Response.StatusCode,
+                Message = exception.Message
+            }.ToString());
+        }
+        else if (exception is BillingProviderException or ArgumentException)
+        {
+            // ArgumentException covers Ardalis.GuardClauses failures (e.g. a zero/negative usage
+            // quantity, per UC2's "reject as invalid input before any provider call") - these are
+            // caller-input problems, not server failures.
+            context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+            await context.Response.WriteAsync(new ErrorDetails()
+            {
+                StatusCode = context.Response.StatusCode,
+                Message = exception.Message
+            }.ToString());
+        }
         else
         {
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;

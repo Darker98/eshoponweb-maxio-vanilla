@@ -22,8 +22,13 @@ public static class ConfigureCoreServices
         var catalogSettings = configuration.Get<CatalogSettings>() ?? new CatalogSettings();
         services.AddSingleton<IUriComposer>(new UriComposer(catalogSettings));
 
-        services.AddScoped(typeof(IAppLogger<>), typeof(LoggerAdapter<>));
+        // Singleton: LoggerAdapter<> only depends on the framework's (singleton) ILoggerFactory,
+        // and the subscription module's IMeteredComponentValidator (also singleton, see below) needs
+        // to consume it - a singleton cannot depend on a scoped service.
+        services.AddSingleton(typeof(IAppLogger<>), typeof(LoggerAdapter<>));
         services.AddTransient<IEmailSender, EmailSender>();
+
+        services.AddMaxioSubscriptionServices(configuration);
 
         return services;
     }
