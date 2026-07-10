@@ -52,11 +52,29 @@ public class ExceptionMiddleware
                 Message = exception.Message
             }.ToString());
         }
-        else if (exception is BillingProviderException or ArgumentException)
+        else if (exception is BillingProviderException billingProviderException)
         {
-            // ArgumentException covers Ardalis.GuardClauses failures (e.g. a zero/negative usage
-            // quantity, per UC2's "reject as invalid input before any provider call") - these are
-            // caller-input problems, not server failures.
+            // Certified by the Maxio verification suite: a clean 4xx Maxio itself returned (bad
+            // input, unknown resource, illegal state) is forwarded as that same class of status,
+            // since it reflects a problem with the request. Anything else - Maxio's own 5xx, the
+            // provider being unreachable, or no captured status at all - is a provider-side
+            // failure and is reported as a generic, non-leaking 500.
+            var isClientError = billingProviderException.ProviderStatusCode is >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError;
+            context.Response.StatusCode = isClientError
+                ? (int)billingProviderException.ProviderStatusCode!.Value
+                : (int)HttpStatusCode.InternalServerError;
+
+            await context.Response.WriteAsync(new ErrorDetails()
+            {
+                StatusCode = context.Response.StatusCode,
+                Message = isClientError ? billingProviderException.Message : "An error occurred while processing your request."
+            }.ToString());
+        }
+        else if (exception is ArgumentException)
+        {
+            // Covers Ardalis.GuardClauses failures (e.g. a zero/negative usage quantity, per
+            // UC2's "reject as invalid input before any provider call") - these are caller-input
+            // problems, not server failures.
             context.Response.StatusCode = (int)HttpStatusCode.BadRequest;
             await context.Response.WriteAsync(new ErrorDetails()
             {

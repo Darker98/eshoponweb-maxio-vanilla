@@ -39,6 +39,13 @@ public interface IBillingClient
 
     Task<IReadOnlyList<Subscription>> ListSubscriptionsAsync(string customerReference, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Lists a customer's subscriptions by the billing provider's own numeric customer id,
+    /// calling GET /customers/{customer_id}/subscriptions.json directly - unlike
+    /// <see cref="ListSubscriptionsAsync"/>, this performs no reference-to-id resolution first.
+    /// </summary>
+    Task<IReadOnlyList<Subscription>> ListSubscriptionsByCustomerIdAsync(long customerId, CancellationToken cancellationToken = default);
+
     Task<Subscription> CreateSubscriptionAsync(string customerReference, string productHandle, CancellationToken cancellationToken = default);
 
     Task<Subscription> GetSubscriptionAsync(long subscriptionId, CancellationToken cancellationToken = default);

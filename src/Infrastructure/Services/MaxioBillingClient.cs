@@ -101,6 +101,12 @@ public sealed class MaxioBillingClient : IBillingClient
         return MaxioJson.UnwrapArray<MaxioSubscriptionDto>(body, "subscription").Select(MapSubscription).ToList();
     }
 
+    public async Task<IReadOnlyList<Subscription>> ListSubscriptionsByCustomerIdAsync(long customerId, CancellationToken cancellationToken = default)
+    {
+        var body = await GetAsync($"customers/{customerId}/subscriptions.json", cancellationToken);
+        return MaxioJson.UnwrapArray<MaxioSubscriptionDto>(body, "subscription").Select(MapSubscription).ToList();
+    }
+
     public async Task<Subscription> CreateSubscriptionAsync(string customerReference, string productHandle, CancellationToken cancellationToken = default)
     {
         var payload = new MaxioSubscriptionCreateEnvelope
@@ -127,7 +133,7 @@ public sealed class MaxioBillingClient : IBillingClient
         var payload = new MaxioUsageRequestEnvelope { Usage = new MaxioUsageRequestFields { Quantity = quantity, Memo = memo } };
         var body = await PostAsync($"subscriptions/{subscriptionId}/components/{_settings.MeteredComponentId}/usages.json", payload, cancellationToken);
         var dto = MaxioJson.UnwrapSingle<MaxioUsageDto>(body, "usage");
-        return new UsageRecord(dto.Id, dto.Quantity, dto.Memo, dto.CreatedAt);
+        return new UsageRecord(dto.Id, dto.Quantity, dto.Memo, dto.CreatedAt, dto.SubscriptionId, dto.ComponentId, dto.ComponentHandle);
     }
 
     public async Task<ComponentUsageSummary> GetComponentUsageAsync(long subscriptionId, CancellationToken cancellationToken = default)
@@ -331,6 +337,6 @@ public sealed class MaxioBillingClient : IBillingClient
         }
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        throw new BillingProviderException(MaxioJson.BuildErrorMessage(response.StatusCode, body));
+        throw new BillingProviderException(MaxioJson.BuildErrorMessage(response.StatusCode, body), response.StatusCode);
     }
 }

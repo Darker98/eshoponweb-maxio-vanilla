@@ -64,6 +64,9 @@ internal sealed class MaxioUsageDto
     public string? Memo { get; set; }
     public int Quantity { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
+    public long SubscriptionId { get; set; }
+    public long ComponentId { get; set; }
+    public string ComponentHandle { get; set; } = string.Empty;
 }
 
 internal sealed class MaxioMigrationPreviewDto
